@@ -1,0 +1,5 @@
+# Dépendances de développement / CI (installées en plus de requirements.txt)
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27
+ruff>=0.4
