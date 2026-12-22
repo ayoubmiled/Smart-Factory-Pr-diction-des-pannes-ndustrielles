@@ -114,6 +114,9 @@ def separer_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     (identifiants et modes de défaillance) sont neutralisées ici.
     """
     X = df[COLONNES_NUM + COLONNES_CAT].copy()
+    # float64 : la signature MLflow décrit des "double", l'API peut donc
+    # recevoir des valeurs décimales sans erreur de schéma.
+    X[COLONNES_NUM] = X[COLONNES_NUM].astype("float64")
     y = df[COLONNE_CIBLE].copy()
     return X, y
 
