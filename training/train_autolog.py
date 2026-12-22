@@ -99,6 +99,7 @@ def lancer() -> None:
             metriques = calculer_metriques(y_test, y_pred, y_proba)
             mlflow.log_metrics(metriques)
             mlflow.log_param("variante", "autolog")
+            mlflow.log_param("modele", nom_modele)
 
             dossier_temp = Path("artifacts_tmp") / mlflow.active_run().info.run_id
             png_confusion = tracer_matrice_confusion(
