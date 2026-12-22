@@ -1,0 +1,38 @@
+artifact_path: /home/ahmedboudriga/mlops/smart-factory/mlruns/1/models/m-09ade082633441f7a36464e81dd85ff2/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.pkl
+    predict_fn: predict
+    python_version: 3.12.3
+  sklearn:
+    code: null
+    pickled_model: model.pkl
+    serialization_format: cloudpickle
+    sklearn_version: 1.10.0
+    skops_trusted_types: null
+is_signature_from_type_hint: false
+mlflow_version: 3.19.0
+model_id: m-09ade082633441f7a36464e81dd85ff2
+model_size_bytes: 5255474
+model_uuid: m-09ade082633441f7a36464e81dd85ff2
+prompts: null
+run_id: 179dad0f972641e09de8c2bbee35a16b
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "double", "name": "air_temp", "required": true}, {"type": "double",
+    "name": "process_temp", "required": true}, {"type": "double", "name": "rot_speed",
+    "required": true}, {"type": "double", "name": "torque", "required": true}, {"type":
+    "double", "name": "tool_wear", "required": true}, {"type": "string", "name": "type",
+    "required": true}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float64", "shape": [-1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-22 12:57:36.068744'
