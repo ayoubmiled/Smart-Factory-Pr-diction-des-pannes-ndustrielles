@@ -1,0 +1,83 @@
+# ------------------------------------------------------------------ Python
+
+# Byte-code et caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environnements virtuels
+venv/
+.venv/
+env/
+ENV/
+
+# ------------------------------------------------------------- MLflow / runs
+
+# Backend SQLite local (tracking URI par défaut : sqlite:///mlflow.db)
+mlflow.db
+*.db
+!data/*.db
+
+# Répertoires d'artefacts générés par MLflow
+mlruns/
+mlartifacts/
+models/
+artifacts_tmp/
+
+# ------------------------------------------------------------------- Données
+
+# Le CSV brut (ai4i2020.csv) est versionné : petite taille (~500 Ko),
+# indispensable à la reproductibilité. Le CSV préparé est aussi versionné
+# pour permettre d'exécuter l'entraînement sans étape de téléchargement.
+# Décommenter ci-dessous si vous préférez ne versionner que les scripts :
+# data/maintenance_data.csv
+# data/ai4i2020.csv
+
+# ------------------------------------------------ Tests, qualité, couverture
+
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+junit*.xml
+test-results/
+
+# -------------------------------------------------------------- Jupyter / IDE
+
+.ipynb_checkpoints/
+.vscode/
+.idea/
+*.swp
+
+# ------------------------------------------------------------ Secrets / local
+
+# Aucun secret dans le dépôt : tout passe par des variables d'environnement.
+.env
+.env.*
+*.local
+
+# --------------------------------------------------------------------- OS/DS
+
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# ------------------------------------------------------- Journaux / divers
+
+*.log
+logs/
+verif_log.txt
+train_log.txt
+
+# MLflow
+mlruns/
+mlartifacts/
+artifacts_tmp/
