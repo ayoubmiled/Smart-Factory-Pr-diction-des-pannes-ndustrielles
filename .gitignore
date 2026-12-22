@@ -76,3 +76,8 @@ desktop.ini
 logs/
 verif_log.txt
 train_log.txt
+
+# MLflow
+mlruns/
+mlartifacts/
+artifacts_tmp/
