@@ -76,6 +76,7 @@ desktop.ini
 logs/
 verif_log.txt
 train_log.txt
+autolog_log.txt
 
 # MLflow
 mlruns/
