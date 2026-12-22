@@ -1,0 +1,15 @@
+.git
+**/__pycache__
+**/*.py[cod]
+venv
+.venv
+mlruns
+mlartifacts
+artifacts_tmp
+*.db
+.env
+.env.*
+notebooks
+docs
+.pytest_cache
+.ruff_cache
