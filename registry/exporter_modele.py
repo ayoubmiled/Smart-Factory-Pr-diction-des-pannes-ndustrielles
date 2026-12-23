@@ -35,6 +35,8 @@ if __name__ == "__main__":
             shutil.rmtree(DESTINATION)
         DESTINATION.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, DESTINATION)
+        # Le dossier temporaire est en 700 : sans ceci, l'API (non-root) ne peut pas le lire.
+        DESTINATION.chmod(0o755)
 
     taille_mo = sum(f.stat().st_size for f in DESTINATION.rglob("*") if f.is_file()) / 1e6
     print(f"[export] modèle copié dans {DESTINATION} ({taille_mo:.1f} Mo)")
