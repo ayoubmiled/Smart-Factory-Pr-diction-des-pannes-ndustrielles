@@ -20,6 +20,9 @@ pipeline {
         // pour accéder au workspace (jenkins_home est un volume Docker nommé,
         // pas un bind-mount d'un chemin hôte — -v "$WORKSPACE:/app" ne fonctionnerait pas).
         // --user et -e HOME=/tmp évitent de créer des fichiers root dans le workspace.
+        // PIP_CACHE_DIR pointe vers /var/jenkins_home/.pip-cache (dans le volume
+        // jenkins, hors workspace) : le cache survit entre les builds et évite
+        // de retélécharger les wheels à chaque exécution.
         stage('Tests') {
             steps {
                 checkout scm
@@ -29,6 +32,7 @@ pipeline {
                         -w "$WORKSPACE" \
                         --user "$(id -u):$(id -g)" \
                         -e HOME=/tmp \
+                        -e PIP_CACHE_DIR=/var/jenkins_home/.pip-cache \
                         python:3.12 \
                         sh -c "
                             python -m venv .ci-venv &&
