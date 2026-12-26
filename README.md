@@ -1,257 +1,324 @@
 # Smart Factory — Prédiction des pannes industrielles
 
-Projet MLOps (École Polytechnique de Sousse, module MLOps) : prédire la
-panne d'une machine industrielle à partir de ses mesures de fonctionnement,
-du notebook d'exploration jusqu'à l'API servie dans Docker et intégrée dans
-un pipeline CI/CD (GitHub Actions + Jenkins).
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
+![MLflow](https://img.shields.io/badge/MLflow-Tracking-0194E2)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
+![CI](https://img.shields.io/badge/CI-GitHub_Actions%20%7C%20Jenkins-2088FF)
 
-- **Cible** : `machine_failure`, classification binaire (0 = machine OK,
-  1 = panne).
-- **Dataset** : AI4I 2020 Predictive Maintenance (UCI Machine Learning
-  Repository, id 601), 10 000 lignes, ~3,4 % de pannes : classes très
-  déséquilibrées.
-- **Features utilisées en production** : `type` (L/M/H), `air_temp`,
-  `process_temp`, `rot_speed`, `torque`, `tool_wear`.
+Projet MLOps réalisé dans le cadre du module MLOps à l'École Polytechnique
+de Sousse. Il couvre l'exploration des données, l'entraînement, le suivi
+MLflow, l'export du modèle, une API FastAPI, les conteneurs Docker et les
+pipelines CI/CD.
 
-## Organisation du projet
+**Objectif** : prédire si une machine industrielle risque de tomber en panne
+à partir de ses mesures de fonctionnement.
 
-| Partie | Contenu | État |
-| --- | --- | --- |
-| 1. Modèle | préparation des données, notebook, comparaison de modèles | ✅ livrée |
-| 2. API | service FastAPI + tests pytest/httpx | ✅ livrée |
-| 3. Suivi MLflow | runs, métriques, sélection du champion | ✅ livrée |
-| 4. Registry + Docker | promotion du champion, export, images, compose | ✅ livrée |
-| 5. Monitoring | dérive des données, qualité en production | 🔜 à venir |
-| 6. CI/CD | GitHub Actions + Jenkins | ✅ livrée |
+- **Cible** : `machine_failure` — `0` = machine normale, `1` = panne.
+- **Dataset** : AI4I 2020 Predictive Maintenance, UCI 601, 10 000 lignes.
+- **Classes** : environ 3,4 % de pannes, donc jeu de données fortement déséquilibré.
+- **Variables de production** : `type`, `air_temp`, `process_temp`,
+  `rot_speed`, `torque` et `tool_wear`.
+
+## Fonctionnalités
+
+- Notebook d'exploration et comparaison de trois familles de modèles.
+- Pipeline scikit-learn complet : encodage, mise à l'échelle et classification.
+- Suivi des runs, des métriques et des artefacts avec MLflow.
+- Sélection du modèle champion et promotion dans le MLflow Model Registry.
+- API FastAPI avec validation Pydantic et réponse JSON structurée.
+- Conteneurs Docker pour l'API, MLflow et l'entraînement.
+- Tests automatisés, smoke tests Docker et publication GHCR.
+- Pipelines GitHub Actions et Jenkins.
+
+## Résultats du modèle
+
+Le **Random Forest** est retenu avec `n_estimators=100` et
+`max_depth=None`.
+
+| Métrique | Résultat |
+| --- | ---: |
+| Precision | 0,688 |
+| Recall | 0,647 |
+| F1 | 0,667 |
+| ROC-AUC | 0,963 |
+| PR-AUC | 0,740 |
+
+Sur les 68 pannes du jeu de test, le modèle détecte environ 44 pannes avec
+une vingtaine de fausses alertes. Le recall est privilégié côté métier, tout
+en conservant un niveau de précision acceptable. Les détails sont disponibles
+dans [docs/MLFLOW.md](docs/MLFLOW.md).
+
+> La métrique accuracy n'est pas utilisée comme critère principal : une
+> prédiction toujours normale atteindrait déjà environ 96,6 % d'accuracy.
+
+## Architecture
+
+```text
+Notebook / scripts d'entraînement
+              │
+              ▼
+       MLflow Tracking
+              │
+              ├── runs et artefacts
+              ├── métriques et paramètres
+              └── Model Registry
+                        │
+                        ▼
+                 Export du modèle
+                  api/model/
+                        │
+                        ▼
+        FastAPI ── /health ── /predict
+                        │
+                        ▼
+                   Docker + CI/CD
+```
 
 ## Structure du dépôt
 
-```
-projet-maintenance/
-├── README.md
-├── .gitignore / .dockerignore
-├── Dockerfile                    # cibles api (production) et training
-├── docker-compose.yml            # api ; profile "mlops" : mlflow + trainer
-├── Jenkinsfile                   # pipeline Jenkins (tests → smoke → GHCR)
-├── .github/
-│   └── workflows/ci.yml          # pipeline GitHub Actions (tests → docker → GHCR)
-├── requirements.txt              # entraînement / registry (versions figées)
-├── requirements-api.txt          # image API légère (mlflow-skinny)
-├── requirements-dev.txt          # pytest, httpx, ruff
-├── pytest.ini
-├── data/
-│   ├── download_data.py          # prépare data/maintenance_data.csv
-│   ├── ai4i2020.csv              # CSV brut (source UCI)
-│   └── maintenance_data.csv      # dataset préparé (colonnes renommées)
-├── notebooks/
-│   ├── maintenance_model.ipynb   # exploration + comparaison des modèles
-│   └── figures/                  # matrices de confusion, courbes PR
-├── training/
-│   ├── commun.py                 # fonctions partagées (données, pipeline, métriques)
-│   ├── train_mlflow.py           # entraînement suivi par MLflow (runs explicites)
-│   ├── train_autolog.py          # variante avec mlflow.sklearn.autolog
-│   └── lire_runs.py              # comparatif des runs + tag du meilleur (--retenir)
-├── registry/
-│   ├── config_registry.py        # constantes (nom du modèle, alias champion)
-│   ├── register_model.py         # enregistre le run retenu dans le registry
-│   ├── exporter_modele.py        # exporte le champion dans api/model/
-│   └── load_champion.py          # recharge le champion depuis le registry
+```text
+.
 ├── api/
-│   ├── app.py                    # FastAPI : /health, /predict
-│   └── model/                    # modèle MLflow exporté (chargé par l'API)
-├── tests/
-│   └── test_api.py               # pytest : health, predict, validations 422/503
+│   ├── app.py                    # routes FastAPI
+│   └── model/                    # Pipeline MLflow exporté
 ├── ci/
-│   └── entrainer_ci.py           # entraînement léger (< 1 min) pour CI
-└── docs/
-    ├── REFLEXION.md              # choix, métriques, limites, pistes
-    ├── MLFLOW.md                 # suivi des expériences (Partie 3)
-    └── img/                      # captures de l'UI MLflow
+│   └── entrainer_ci.py           # contrôle de non-régression CI
+├── data/
+│   ├── download_data.py          # préparation / téléchargement des données
+│   └── maintenance_data.csv      # dataset préparé
+├── docs/
+│   ├── MLFLOW.md                 # expériences et résultats
+│   ├── REFLEXION.md              # choix techniques et limites
+│   └── img/                      # captures MLflow
+├── notebooks/
+│   └── maintenance_model.ipynb
+├── registry/
+│   ├── register_model.py         # promotion du modèle dans le registry
+│   ├── load_champion.py          # chargement de l'alias champion
+│   └── exporter_modele.py        # export vers api/model
+├── training/
+│   ├── commun.py                 # chargement, pipeline et métriques
+│   ├── train_mlflow.py           # entraînement avec suivi manuel
+│   ├── train_autolog.py          # entraînement avec autolog
+│   └── lire_runs.py              # comparaison et sélection
+├── tests/
+│   └── test_api.py
+├── .github/workflows/ci.yml
+├── Dockerfile
+├── docker-compose.yml
+├── Jenkinsfile
+└── requirements*.txt
 ```
 
-## Installation
+## Installation locale
 
-Python 3.12 (version de l'image Docker `python:3.12-slim`). Les dépendances
-sont figées dans `requirements.txt` pour garantir la reproductibilité entre
-entraînement, registry, tests et API (un modèle picklé se recharge mal avec
-une autre version de scikit-learn).
+Python 3.12 est recommandé et utilisé par les images Docker.
 
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt          # entraînement + registry
-pip install -r requirements-api.txt      # API seule (image légère)
-pip install -r requirements-dev.txt      # tests / lint (inclut le runtime)
+
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
-Variables d'environnement reconnues (aucune ne contient de secret) :
+`requirements.txt` fixe les versions d'entraînement, tandis que
+`requirements-api.txt` fournit une image API plus légère. Le bon
+empaquetage des versions est important, notamment pour scikit-learn :
+un pipeline picklé peut être incompatible avec une version différente.
 
-| Variable | Défaut | Rôle |
-| --- | --- | --- |
-| `MLFLOW_TRACKING_URI` | `sqlite:///mlflow.db` | tracking des runs et registry |
-| `MODEL_DIR` | `api/model` | dossier du modèle chargé par l'API |
-| `SEUIL_DECISION` | `0.5` | seuil appliqué à la probabilité de panne |
-
-## Partie 1 — Données et modèle
+### Préparer les données
 
 ```powershell
-python data/download_data.py                      # crée data/maintenance_data.csv
-jupyter lab notebooks/maintenance_model.ipynb     # exploration + comparaison
+python data/download_data.py
+jupyter lab notebooks/maintenance_model.ipynb
 ```
 
-`data/download_data.py` lit le CSV brut local en priorité, sinon télécharge
-via `ucimlrepo` (id=601). `training/commun.py` centralise la logique
-partagée (chargement, renommage, split stratifié, Pipeline, catalogue de
-modèles, métriques) ; le notebook l'importe pour éviter toute duplication.
+Le script lit `data/ai4i2020.csv` lorsqu'il est disponible. Sinon, il
+télécharge le dataset depuis le dépôt UCI.
 
-Décisions structurantes (justifications complètes dans `docs/REFLEXION.md`) :
-
-- identifiants `udi`/`product_id` supprimés : aucune valeur explicative ;
-- `twf/hdf/pwf/osf/rnf` exclus : fuite de données — causes détaillées de la
-  panne, remplies au moment de l'incident et inconnues au moment de prédire ;
-- split 80/20 stratifié (`stratify=y`, `random_state=42`) ;
-- Pipeline unique `OneHotEncoder(type)` + `StandardScaler(numériques)` +
-  classifieur : le modèle accepte les données brutes, l'API n'a aucun
-  prétraitement à répliquer ;
-- colonnes numériques castées en `float64` : signature MLflow en double,
-  l'API reçoit des décimales sans erreur de schéma ;
-- déséquilibre géré par `class_weight="balanced"` ou `sample_weight`
-  équilibrés (gradient boosting) ;
-- 3 familles × 2 jeux d'hyperparamètres : LogisticRegression,
-  RandomForestClassifier, GradientBoostingClassifier ;
-- métriques : precision, recall, F1, ROC-AUC, PR-AUC. Le **recall de la
-  classe panne est prioritaire** : une panne non détectée coûte un arrêt non
-  planifié, une fausse alarme coûte une inspection.
-
-## Partie 3 — Suivi MLflow
+## Entraîner et suivre avec MLflow
 
 ```powershell
-python training/train_mlflow.py                   # 6 runs explicites
-python training/train_autolog.py                  # variante autolog (comparatif)
-python training/lire_runs.py                      # tableau trié par PR-AUC
+python training/train_mlflow.py
+python training/train_autolog.py
+python training/lire_runs.py
 python training/lire_runs.py --sort f1 --variante toutes
-python training/lire_runs.py --retenir            # tag meilleur_modele=true
+python training/lire_runs.py --retenir
+
 mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 ```
 
-Modèle retenu : **Random Forest (n_estimators=100, max_depth=None)**, meilleure
-PR-AUC (0,740) et meilleur F1 (0,667), ~44 pannes détectées sur 68 avec une
-vingtaine de fausses alarmes. `docs/MLFLOW.md` contient le tableau complet
-des résultats et les captures de l'UI.
+MLflow est accessible sur `http://127.0.0.1:5000`. L'entraînement produit six
+runs : trois familles de modèles, chacune avec deux jeux d'hyperparamètres.
 
-## Partie 2 — API FastAPI
+## API FastAPI
 
-L'application `api/app.py` charge le Pipeline exporté dans `api/model/` et
-expose deux routes :
+L'API charge le Pipeline depuis `api/model/` au démarrage.
 
-- `GET /health` — `{"status":"ok","model_loaded":true}` (503 si modèle absent) ;
-- `POST /predict` — validation pydantic (`type` limité à L/M/H, bornes sur
-  chaque mesure, champ inconnu refusé), retourne `{"failure":0|1,"probability":0.xx,"seuil":0.5}`.
+### Routes
 
-```powershell
-uvicorn api.app:app --port 8000       # charge api/model/ par défaut
-pytest                                # tests health, predict, validations 422/503
+| Méthode | Route | Réponse |
+| --- | --- | --- |
+| `GET` | `/health` | état du service et chargement du modèle |
+| `POST` | `/predict` | prédiction, probabilité et seuil |
+
+`POST /predict` attend :
+
+```json
+{
+  "type": "L",
+  "air_temp": 300,
+  "process_temp": 310,
+  "rot_speed": 1300,
+  "torque": 65,
+  "tool_wear": 230
+}
 ```
 
-Exemple de prédiction :
+Réponse exemple :
 
-```powershell
-$corps = @{type="L"; air_temp=300; process_temp=310; rot_speed=1300; torque=65; tool_wear=230} | ConvertTo-Json
-Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -Body $corps -ContentType 'application/json'
-# -> {"failure":1,"probability":0.91,"seuil":0.5}
+```json
+{
+  "failure": 1,
+  "probability": 0.91,
+  "seuil": 0.5
+}
 ```
 
-## Partie 4 — Registry et Docker
+Les champs supplémentaires sont refusés. `type` doit être `L`, `M` ou `H`,
+les températures et vitesses doivent être strictement positives, et le couple
+ainsi que l'usure doivent être positifs ou nuls.
 
-Promotion du champion :
+### Démarrer l'API
 
 ```powershell
-python registry/register_model.py     # enregistre "smart-factory-failure" v1, alias champion
-python registry/load_champion.py      # recharge via models:/smart-factory-failure@champion
-python registry/exporter_modele.py    # copie dans api/model/ (test de rechargement inclus)
+uvicorn api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Conteneurisation :
+Exemple PowerShell :
 
 ```powershell
-# API seule (production)
+$body = @{
+  type = "L"
+  air_temp = 300
+  process_temp = 310
+  rot_speed = 1300
+  torque = 65
+  tool_wear = 230
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Uri "http://127.0.0.1:8000/predict" `
+  -Method Post `
+  -Body $body `
+  -ContentType "application/json"
+```
+
+## Registry et Docker
+
+### Promouvoir et exporter le modèle
+
+```powershell
+python registry/register_model.py
+python registry/load_champion.py
+python registry/exporter_modele.py
+```
+
+Le modèle est enregistré sous le nom `smart-factory-failure` puis associé à
+l'alias `champion` avant d'être exporté dans `api/model/`.
+
+### Démarrer avec Docker Compose
+
+```powershell
+# API seule
 docker compose up -d --build api
-# Stack MLflow complète (serveur + trainer + API)
+
+# API + MLflow + trainer
 docker compose --profile mlops up -d --build
-# Enchaînement pipeline MLOps dans Docker
+```
+
+Pipeline complet dans Docker :
+
+```powershell
 docker compose --profile mlops run --rm trainer python training/train_mlflow.py
 docker compose --profile mlops run --rm trainer python training/lire_runs.py --retenir
 docker compose --profile mlops run --rm trainer python registry/register_model.py
 docker compose --profile mlops run --rm trainer python registry/exporter_modele.py
 docker compose restart api
-# Équivalent docker run (volume lecture seule)
-docker run -d --name api -p 127.0.0.1:8000:8000 -v "${PWD}/api/model:/app/api/model:ro" smart-factory-api
 ```
 
-L'image `api` utilise `requirements-api.txt` (`mlflow-skinny`), tourne sous
-un utilisateur non root, et embarque un `HEALTHCHECK` sur `/health`. La cible
-`training` sert au serveur MLflow (artefacts proxifiés via
-`mlflow-artifacts:/`) et au trainer. Le serveur MLflow est accessible sur
-`http://127.0.0.1:5000` ; ses données persistent dans le volume `mlflow-data`.
+Arrêter les services :
 
-## Partie 6 — CI/CD
+```powershell
+docker compose --profile mlops down
+```
 
-### GitHub Actions (`.github/workflows/ci.yml`)
+## Tests
 
-Déclenché sur chaque push et pull request vers `develop` ou `main`.
+```powershell
+pytest -v
+python ci/entrainer_ci.py
+ruff check .
+```
+
+Les tests couvrent `/health`, les prédictions valides, les champs invalides,
+les champs inconnus, les valeurs hors limites et la configuration du seuil.
+
+## CI/CD
+
+### GitHub Actions
+
+Le workflow [ci.yml](.github/workflows/ci.yml) déclenche les jobs suivants
+sur les branches `develop` et `main` :
 
 | Job | Contenu |
 | --- | --- |
-| `tests` | Python 3.12, `pytest`, `ci/entrainer_ci.py` (contrôle de non-régression) |
-| `docker` | Build image `api`, démarrage du conteneur, smoke test `/health` + `/predict` |
-| `publish` | Push vers GHCR (`ghcr.io/<owner>/smart-factory-api`) sur push dans `develop` uniquement |
+| `tests` | Python 3.12, pytest et contrôle de non-régression |
+| `docker` | build de l'image API et smoke tests des routes |
+| `publish` | publication GHCR sur un push de `develop` |
 
-### Jenkins (`Jenkinsfile`)
+### Jenkins
 
-Pipeline équivalent à GitHub Actions, conçu pour un Jenkins fonctionnant
-lui-même dans Docker (accès au daemon via `--volumes-from jenkins`).
+Le [Jenkinsfile](Jenkinsfile) fournit un pipeline équivalent :
 
-| Stage | Contenu |
-| --- | --- |
-| `Tests` | `python:3.12` via `docker run`, venv CI isolé, cache pip dans le volume Jenkins |
-| `Docker smoke test` | Build + démarrage sur le réseau `jenkins_default`, test `/health` et `/predict` |
-| `Publish GHCR` | Déclenché uniquement sur `develop`, credentials via `ghcr-credentials` Jenkins |
+1. tests Python dans un conteneur ;
+2. build et smoke test de l'image Docker ;
+3. publication vers GHCR depuis `develop` avec les credentials Jenkins.
 
-### Contrôle de non-régression (`ci/entrainer_ci.py`)
+Le contrôle CI entraîne une version allégée sur 4 000 lignes, puis vérifie
+des seuils minimum de recall, F1 et PR-AUC. Un échec fait échouer le pipeline.
 
-Exécuté à chaque run CI : sous-échantillon stratifié de 4 000 lignes,
-LogisticRegression et RandomForest allégés, durée < 1 min.
+## Configuration
 
-Seuils planchers :
-
-| Métrique | Seuil global | Seuil logreg |
+| Variable | Défaut | Utilisation |
 | --- | --- | --- |
-| recall | 0,25 | 0,25 |
-| f1 | 0,25 | **0,20** (F1 structurellement plafonné à ~0,24 sur données déséquilibrées) |
-| pr_auc | 0,20 | 0,20 |
+| `MLFLOW_TRACKING_URI` | `sqlite:///mlflow.db` | emplacement des runs et du registry |
+| `MODEL_DIR` | `api/model` | dossier du modèle chargé par l'API |
+| `SEUIL_DECISION` | `0.5` | seuil de classification |
 
-Le script sort en erreur (`SystemExit(1)`) si un seuil n'est pas atteint,
-ce qui fait échouer le job CI.
+## Choix techniques
 
-## Conventions Git
+Les justifications détaillées sont disponibles dans [docs/REFLEXION.md](docs/REFLEXION.md).
 
-- Branches : `develop` (intégration) et `main` (livrables figés) ; une
-  branche par partie, fusionnée dans `develop` par pull request.
-- Messages : préfixe `Projet : ...`.
-- Reproductibilité : `random_state=42` partout, dépendances figées, aucun
-  secret dans le dépôt (`.env` ignoré, tokens via secrets GitHub/Jenkins).
+- suppression des identifiants `udi` et `product_id` ;
+- exclusion de `twf`, `hdf`, `pwf`, `osf` et `rnf` pour éviter une fuite de données ;
+- split train/test 80/20 stratifié avec `random_state=42` ;
+- `OneHotEncoder` pour `type` et `StandardScaler` pour les variables numériques ;
+- gestion du déséquilibre avec `class_weight="balanced"` ou `sample_weight` ;
+- priorité donnée au recall, complété par le F1 et la PR-AUC ;
+- random seeds fixes pour améliorer la reproductibilité.
 
-## Dépannage rapide
+## Dépannage
 
 | Symptôme | Solution |
 | --- | --- |
-| `Colonnes absentes du dataset` | `python data/download_data.py` |
-| `ModuleNotFoundError: commun` (notebook) | Ouvrir depuis `notebooks/` |
-| `/health` → 503 ou `model_loaded:false` | Vérifier `api/model/model.pkl`, sinon `python registry/exporter_modele.py` puis `docker compose restart api` |
-| Erreur de rechargement du modèle | Réinstaller les dépendances figées de `requirements.txt` |
-| `Conflict. The container name "/api" is already in use` | `docker rm -f api` ou `docker rename api autre-nom` |
-| Port 8000 occupé | Arrêter le conteneur concurrent ou changer le port hôte |
-| `Expérience 'maintenance-predictive' introuvable` | `python training/train_mlflow.py` |
-| `Aucun run retenu` | `python training/lire_runs.py --retenir` avant `registry/register_model.py` |
-| Workflow GitHub Actions ignoré | Vérifier l'extension du fichier (`.yml`, pas `.ylm`) |
-| Jenkins : `docker: not found` | Installer le plugin Docker ou monter le socket `/var/run/docker.sock` |
+| 503 ou `model_loaded: false` | vérifiez `api/model/model.pkl`, puis lancez `python registry/exporter_modele.py` |
+| colonnes absentes | relancez `python data/download_data.py` |
+| modèle impossible à recharger | réinstallez les versions figées de `requirements.txt` |
+| expérience MLflow absente | lancez `python training/train_mlflow.py` |
+| aucun run retenu | lancez `python training/lire_runs.py --retenir` |
+| port 8000 déjà utilisé | arrêtez le service concurrent ou publiez l'API sur un autre port |
+| nom de conteneur déjà utilisé | lancez `docker rm -f api` |
+| Jenkins ne trouve pas Docker | vérifiez l'accès au socket Docker `/var/run/docker.sock` |
